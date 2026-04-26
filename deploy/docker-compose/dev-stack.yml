@@ -1,0 +1,147 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# MongoDB Exporter — Full Development / Testing Stack
+#
+# Includes: MongoDB 8.0 (replica set) · Exporter · Prometheus · Grafana
+#
+# Usage:
+#   docker compose -f deploy/docker-compose/dev-stack.yml up -d
+#
+# Access:
+#   Grafana    → http://localhost:3000  (admin / admin)
+#   Prometheus → http://localhost:9090
+#   Exporter   → http://localhost:9216/metrics
+#   MongoDB    → mongodb://localhost:27017  (no auth in dev mode)
+#
+# Note: Profiling is enabled at level 1 (slowms=0) for demo dashboards.
+# ─────────────────────────────────────────────────────────────────────────────
+
+networks:
+  monitoring:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  prometheus_data:
+  grafana_data:
+
+services:
+  # ───────────────────────────────────────────────────────────────────────────
+  # MongoDB — single-node replica set
+  # Auth is intentionally disabled so the dev stack starts without secrets.
+  # See README for production auth configuration.
+  # ───────────────────────────────────────────────────────────────────────────
+  mongodb:
+    image: mongo:8.0
+    container_name: mongodb
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--profile", "1", "--slowms", "0"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - monitoring
+    healthcheck:
+      test: >
+        mongosh --quiet --eval
+        "try { rs.status() } catch(e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}) }"
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # One-shot init: replica set setup + seed demo data
+  # ───────────────────────────────────────────────────────────────────────────
+  mongo-init:
+    image: mongo:8.0
+    container_name: mongo-init
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ../../scripts:/scripts:ro
+    command: >
+      bash -c "
+        echo 'Waiting for replica set…';
+        sleep 5;
+        mongosh --quiet mongodb://mongodb:27017/admin /scripts/mongo-init.js &&
+        mongosh --quiet mongodb://mongodb:27017/admin /scripts/seed-data.js &&
+        echo 'Init complete.'
+      "
+    networks:
+      - monitoring
+    restart: on-failure
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # MongoDB Prometheus Exporter (this project) — built from source
+  # ───────────────────────────────────────────────────────────────────────────
+  mongodb-exporter:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: mongodb-exporter:dev
+    container_name: mongodb-exporter
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: "mongodb://mongodb:27017/admin?replicaSet=rs0"
+    command:
+      - --web.listen-address=:9216
+      - --collector.dbstats=true
+      - --collector.replication=true
+      - --collector.currentop=false
+      - --collector.profile=true
+      - --collector.collstats=false
+      - --log.level=info
+    ports:
+      - "9216:9216"
+    networks:
+      - monitoring
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Prometheus
+  # ───────────────────────────────────────────────────────────────────────────
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: prometheus
+    restart: unless-stopped
+    volumes:
+      - ../../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    networks:
+      - monitoring
+    depends_on:
+      - mongodb-exporter
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Grafana — pre-provisioned with MongoDB dashboard
+  # ───────────────────────────────────────────────────────────────────────────
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - monitoring
+    depends_on:
+      - prometheus

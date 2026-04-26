@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-exporter
+  labels:
+    app: mongodb-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-exporter
+  template:
+    metadata:
+      labels:
+        app: mongodb-exporter
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port:   "9216"
+        prometheus.io/path:   "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+      containers:
+        - name: mongodb-exporter
+          image: ghcr.io/gurjarchetan/mongodb-exporter:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - --web.listen-address=:9216
+            - --collector.dbstats=true
+            - --collector.replication=true
+            - --log.level=info
+          env:
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: mongodb-exporter-secret
+                  key: mongodb-uri
+          ports:
+            - name: http-metrics
+              containerPort: 9216
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http-metrics
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http-metrics
+            initialDelaySeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+---
+# Secret containing the MongoDB URI – replace with your actual URI or use
+# an external secrets manager (e.g. Vault, ESO).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mongodb-exporter-secret
+type: Opaque
+stringData:
+  mongodb-uri: "mongodb://mongodb_exporter:exporterpassword@mongodb:27017/admin?authSource=admin"

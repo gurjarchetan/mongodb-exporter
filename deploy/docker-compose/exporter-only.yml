@@ -1,0 +1,62 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# MongoDB Exporter — Standalone (exporter only)
+#
+# Use this when you already have MongoDB running (locally or remotely).
+# The exporter connects to your MongoDB via MONGODB_URI and exposes
+# /metrics on port 9216 for your existing Prometheus/Grafana setup.
+#
+# Usage:
+#   MONGODB_URI="mongodb://user:pass@host:27017/admin" \
+#     docker compose -f deploy/docker-compose/exporter-only.yml up -d
+#
+# Or create a .env file:
+#   echo 'MONGODB_URI=mongodb://user:pass@host:27017/admin' > .env
+#   docker compose -f deploy/docker-compose/exporter-only.yml up -d
+#
+# Metrics endpoint: http://localhost:9216/metrics
+# Health endpoint:  http://localhost:9216/health
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  mongodb-exporter:
+    image: ghcr.io/gurjarchetan/mongodb-exporter:latest
+    # To build from source instead, replace the image line with:
+    # build:
+    #   context: ../..
+    #   dockerfile: Dockerfile
+    container_name: mongodb-exporter
+    restart: unless-stopped
+    environment:
+      # Required: set your MongoDB connection string here or via .env file
+      MONGODB_URI: "${MONGODB_URI:-mongodb://localhost:27017/admin}"
+    command:
+      - --web.listen-address=:9216
+      - --collector.dbstats=true
+      - --collector.replication=true
+      - --collector.currentop=false
+      # Enable slow-query profiler metrics (requires db.setProfilingLevel(1) in MongoDB)
+      - --collector.profile=false
+      - --collector.collstats=false
+      - --log.level=info
+    ports:
+      - "9216:9216"
+    # Uncomment to add TLS:
+    # volumes:
+    #   - /path/to/ca.crt:/certs/ca.crt:ro
+    # command above add:
+    #   - --mongodb.tls=true
+    #   - --mongodb.tls-ca=/certs/ca.crt
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Prometheus scrape config to add to your prometheus.yml:
+#
+# scrape_configs:
+#   - job_name: mongodb
+#     scrape_interval: 15s
+#     scrape_timeout: 10s
+#     static_configs:
+#       - targets: ["<exporter-host>:9216"]
+#     relabel_configs:
+#       - source_labels: [__address__]
+#         target_label: instance
+# ─────────────────────────────────────────────────────────────────────────────

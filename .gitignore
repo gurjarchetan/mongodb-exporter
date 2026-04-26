@@ -1,0 +1,36 @@
+# Binaries
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Go build cache
+*.test
+*.out
+/vendor/
+/dist/
+
+# Environment files — never commit real credentials
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Docker override files
+docker-compose.override.yml
+
+# Generated but reproducible (kept in repo for convenience, gitignored on local override)
+# monitoring/grafana/dashboards/*.json  <- kept in repo intentionally
+
+# Temporary
+tmp/
+*.tmp

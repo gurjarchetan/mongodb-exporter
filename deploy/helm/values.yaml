@@ -1,0 +1,76 @@
+# Default values for mongodb-exporter Helm chart.
+# Override any value with: helm install ... --set key=value
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/gurjarchetan/mongodb-exporter
+  pullPolicy: IfNotPresent
+  tag: ""  # defaults to chart appVersion
+
+mongodb:
+  # Provide the URI directly (plaintext) or via existingSecret.
+  uri: "mongodb://mongodb_exporter:exporterpassword@mongodb:27017/admin?authSource=admin"
+  # existingSecret: ""    # name of a Secret with key 'mongodb-uri'
+  tls:
+    enabled: false
+    caSecretName: ""  # Secret containing 'ca.crt'
+
+collectors:
+  dbstats:     true
+  replication: true
+  currentop:   false
+  profile:     false
+  collstats:   false
+
+web:
+  listenAddress: ":9216"
+  telemetryPath: "/metrics"
+
+scrapeTimeout: "10s"
+logLevel: "info"
+
+serviceAccount:
+  create: true
+  annotations: {}
+
+service:
+  type: ClusterIP
+  port: 9216
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port:   "9216"
+    prometheus.io/path:   "/metrics"
+
+serviceMonitor:
+  enabled: false        # set true when using Prometheus Operator
+  interval: "15s"
+  scrapeTimeout: "10s"
+  additionalLabels: {}  # e.g. release: prometheus-stack
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port:   "9216"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  fsGroup: 65534
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

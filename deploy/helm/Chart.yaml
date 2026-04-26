@@ -1,0 +1,16 @@
+apiVersion: v2
+name: mongodb-exporter
+description: Prometheus exporter for MongoDB metrics
+type: application
+version: 0.1.0
+appVersion: "dev"
+keywords:
+  - mongodb
+  - prometheus
+  - exporter
+  - monitoring
+home: https://github.com/gurjarchetan/mongodb-exporter
+sources:
+  - https://github.com/gurjarchetan/mongodb-exporter
+maintainers:
+  - name: prom-mongodb

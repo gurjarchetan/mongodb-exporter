@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mongodb-exporter.fullname" . }}
+  labels:
+    {{- include "mongodb-exporter.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mongodb-exporter.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- toYaml .Values.podAnnotations | nindent 8 }}
+      labels:
+        {{- include "mongodb-exporter.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- if .Values.serviceAccount.create }}
+      serviceAccountName: {{ include "mongodb-exporter.fullname" . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: mongodb-exporter
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --web.listen-address={{ .Values.web.listenAddress }}
+            - --web.telemetry-path={{ .Values.web.telemetryPath }}
+            - --scrape.timeout={{ .Values.scrapeTimeout }}
+            - --collector.dbstats={{ .Values.collectors.dbstats }}
+            - --collector.replication={{ .Values.collectors.replication }}
+            - --collector.currentop={{ .Values.collectors.currentop }}
+            - --collector.profile={{ .Values.collectors.profile }}
+            - --collector.collstats={{ .Values.collectors.collstats }}
+            - --log.level={{ .Values.logLevel }}
+            {{- if .Values.mongodb.tls.enabled }}
+            - --mongodb.tls=true
+            {{- if .Values.mongodb.tls.caSecretName }}
+            - --mongodb.tls-ca=/etc/mongodb-tls/ca.crt
+            {{- end }}
+            {{- end }}
+          env:
+            - name: MONGODB_URI
+              {{- if .Values.mongodb.existingSecret }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mongodb.existingSecret }}
+                  key: mongodb-uri
+              {{- else }}
+              value: {{ .Values.mongodb.uri | quote }}
+              {{- end }}
+          ports:
+            - name: http-metrics
+              containerPort: 9216
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http-metrics
+            initialDelaySeconds: 10
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http-metrics
+            initialDelaySeconds: 5
+            timeoutSeconds: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          {{- if and .Values.mongodb.tls.enabled .Values.mongodb.tls.caSecretName }}
+          volumeMounts:
+            - name: tls-ca
+              mountPath: /etc/mongodb-tls
+              readOnly: true
+          {{- end }}
+      {{- if and .Values.mongodb.tls.enabled .Values.mongodb.tls.caSecretName }}
+      volumes:
+        - name: tls-ca
+          secret:
+            secretName: {{ .Values.mongodb.tls.caSecretName }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
