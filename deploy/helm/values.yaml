@@ -6,7 +6,7 @@ replicaCount: 1
 image:
   repository: ghcr.io/gurjarchetan/mongodb-exporter
   pullPolicy: IfNotPresent
-  tag: ""  # defaults to chart appVersion
+  tag: "v1.0.0"  # also available: chetangurjar/mongodb-exporter:v1.0.0 on Docker Hub
 
 mongodb:
   # Provide the URI directly (plaintext) or via existingSecret.

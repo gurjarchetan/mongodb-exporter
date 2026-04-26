@@ -24,7 +24,7 @@ spec:
         fsGroup: 65534
       containers:
         - name: mongodb-exporter
-          image: ghcr.io/gurjarchetan/mongodb-exporter:latest
+          image: ghcr.io/gurjarchetan/mongodb-exporter:v1.0.0
           imagePullPolicy: IfNotPresent
           args:
             - --web.listen-address=:9216

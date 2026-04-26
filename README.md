@@ -7,6 +7,9 @@
 [![Go Version](https://img.shields.io/badge/go-1.21+-00ADD8?logo=go)](https://golang.org)
 [![MongoDB](https://img.shields.io/badge/MongoDB-6.0%20%7C%207.0%20%7C%208.0-47A248?logo=mongodb)](https://www.mongodb.com)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+[![Docker Pulls](https://img.shields.io/docker/pulls/chetangurjar/mongodb-exporter?logo=docker)](https://hub.docker.com/r/chetangurjar/mongodb-exporter)
+[![Docker Image Size](https://img.shields.io/docker/image-size/chetangurjar/mongodb-exporter/latest?logo=docker)](https://hub.docker.com/r/chetangurjar/mongodb-exporter)
+[![GHCR](https://img.shields.io/badge/ghcr.io-gurjarchetan%2Fmongodb--exporter-blue?logo=github)](https://github.com/gurjarchetan/mongodb-exporter/pkgs/container/mongodb-exporter)
 [![Stars](https://img.shields.io/github/stars/gurjarchetan/mongodb-exporter?style=flat)](https://github.com/gurjarchetan/mongodb-exporter/stargazers)
 [![Issues](https://img.shields.io/github/issues/gurjarchetan/mongodb-exporter)](https://github.com/gurjarchetan/mongodb-exporter/issues)
 [![Grafana Dashboard](https://img.shields.io/badge/grafana-dashboard-F46800?logo=grafana)](monitoring/grafana/dashboards/mongodb.json)
@@ -56,6 +59,19 @@ git clone https://github.com/gurjarchetan/mongodb-exporter
 cd mongodb-exporter
 docker compose up -d
 ```
+
+Or pull the pre-built image directly:
+
+```bash
+# GitHub Container Registry (primary)
+docker pull ghcr.io/gurjarchetan/mongodb-exporter:v1.0.0
+
+# Docker Hub (mirror)
+docker pull chetangurjar/mongodb-exporter:v1.0.0
+```
+
+> GHCR: **https://github.com/gurjarchetan/mongodb-exporter/pkgs/container/mongodb-exporter**
+> Docker Hub: **https://hub.docker.com/r/chetangurjar/mongodb-exporter**
 
 Open Grafana at **http://localhost:3000** (admin / admin) — the **MongoDB — Production Overview** dashboard appears within ~30 seconds.
 
@@ -126,7 +142,7 @@ MONGODB_URI=mongodb://exporter:secret@your-mongo:27017/admin?authSource=admin
 
 The exporter is then available at **http://\<host\>:9216/metrics**.
 
-> **Image** — by default `exporter-only.yml` pulls `ghcr.io/gurjarchetan/mongodb-exporter:latest`.
+> **Image** — by default `exporter-only.yml` pulls `chetangurjar/mongodb-exporter:latest` from Docker Hub.
 > To build from source, uncomment the `build:` block inside the file.
 
 ---
